@@ -12,7 +12,15 @@ in vec3 bary_pos;
 
 out vec4 fragColor;
 
+uniform vec4 section_planes[3];
+in vec3 model_pos;
+
 void main() {
+    // Section view, all zero planes cut nothing
+    for (int i = 0; i < 3; ++i) {
+        if (dot(section_planes[i], vec4(model_pos, 1.0)) > 0.0) discard;
+    }
+
     vec3 dir = normalize(directive_light_direction);
 
     vec3 ec_normal = normalize(cross(dFdx(ec_pos), dFdy(ec_pos)));

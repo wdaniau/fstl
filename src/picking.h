@@ -7,6 +7,7 @@
 #include <QVector3D>
 
 class Mesh;
+class Section;
 
 /*
  *  Finds the model point under the cursor.
@@ -16,10 +17,14 @@ class Mesh;
  *  If the cursor is within snapRadius pixels of a corner of the triangle that
  *  was hit, the corner is returned instead of the hit point.
  *
+ *  With a section, only the visible part can be hit, including the cut faces,
+ *  and the corners of the cut outlines can be snapped to as well.
+ *
  *  Returns false if the cursor is not over the model.
  */
 bool pickPoint(const Mesh& mesh, const QMatrix4x4& mvp, const QSizeF& screen,
-               const QPointF& pos, float snapRadius, QVector3D& result);
+               const QPointF& pos, float snapRadius, QVector3D& result,
+               const Section* section = nullptr);
 
 /* Model coordinates to widget coordinates */
 QPointF projectPoint(const QMatrix4x4& mvp, const QSizeF& screen, const QVector3D& p);

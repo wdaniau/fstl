@@ -5,7 +5,15 @@ in vec3 ec_pos;
 
 out vec4 fragColor;
 
+uniform vec4 section_planes[3];
+in vec3 model_pos;
+
 void main() {
+    // Section view, all zero planes cut nothing
+    for (int i = 0; i < 3; ++i) {
+        if (dot(section_planes[i], vec4(model_pos, 1.0)) > 0.0) discard;
+    }
+
     vec3 base3 = vec3(0.99, 0.96, 0.89);
     vec3 base2 = vec3(0.92, 0.91, 0.83);
     vec3 base00 = vec3(0.40, 0.48, 0.51);

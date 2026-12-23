@@ -12,5 +12,6 @@
         <file>sphere.stl</file>
         <file>labels.vert</file>
         <file>labels.frag</file>
+        <file>section.frag</file>
     </qresource>
 </RCC>

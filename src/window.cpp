@@ -126,6 +126,10 @@ const QKeySequence Window::shortcutDrawModeSettings = Qt::Key_P;
 const QKeySequence Window::shortcutBackdropSettings = Qt::Key_B;
 const QKeySequence Window::shortcutDrawAxes = Qt::Key_A;
 const QKeySequence Window::shortcutMeasure = Qt::Key_D;
+const QKeySequence Window::shortcutSection = Qt::Key_E;
+const QKeySequence Window::shortcutPlane[3] = {Qt::Key_X, Qt::Key_Y, Qt::Key_Z};
+const QKeySequence Window::shortcutFlip = Qt::Key_V;
+const QKeySequence Window::shortcutGhost = Qt::Key_G;
 const QKeySequence Window::shortcutHideMenuBar = Qt::Key_M;
 const QKeySequence Window::shortcutFullscreen = Qt::Key_F;
 const QKeySequence Window::shortcutHelp = Qt::Key_H;
@@ -158,6 +162,7 @@ Window::Window(QWidget *parent) :
     //backdropSettings_action(new QAction("Background Settings")),
     axes_action(new QAction("Draw Axes and Rulers", this)),
     measure_action(new QAction("Measure Distance", this)),
+    section_action(new QAction("Section View", this)),
     infos_action(new QAction("Draw Infos", this)),
     logo_action(new QAction("Draw Logo (config in prefs)", this)),
     watermark_action(new QAction("Draw Watermark (config in prefs)", this)),
@@ -632,6 +637,49 @@ Window::Window(QWidget *parent) :
     this->addAction(measure_action);
     QObject::connect(measure_action, &QAction::toggled, this, &Window::on_measure);
 
+    tools_menu->addSeparator();
+    tools_menu->addAction(section_action);
+    section_action->setCheckable(true);
+    section_action->setShortcut(shortcutSection);
+    section_action->setIconText("Section");
+    section_action->setStatusTip("Cut the model with planes, drag a plane to move it");
+    this->addAction(section_action);
+    QObject::connect(section_action, &QAction::toggled, this, &Window::on_section);
+
+    const char* axisNames[] = {"X", "Y", "Z"};
+    for (int i = 0; i < 3; i++) {
+        QAction* a = new QAction(QString("%1 Plane").arg(axisNames[i]), this);
+        a->setCheckable(true);
+        a->setShortcut(shortcutPlane[i]);
+        a->setIconText(axisNames[i]);
+        a->setStatusTip(QString("Add or remove the section plane across the %1 axis").arg(axisNames[i]));
+        tools_menu->addAction(a);
+        this->addAction(a);
+        // triggered and not toggled: setChecked must not call back
+        QObject::connect(a, &QAction::triggered, this, [this, i](bool d) { canvas->set_sectionPlane(i, d); });
+        plane_actions[i] = a;
+    }
+
+    flip_action = new QAction("Flip Hidden Side", this);
+    flip_action->setShortcut(shortcutFlip);
+    flip_action->setIconText("Flip");
+    flip_action->setStatusTip("Hide the other side of the active section plane");
+    tools_menu->addAction(flip_action);
+    this->addAction(flip_action);
+    QObject::connect(flip_action, &QAction::triggered, this, [this] { canvas->flip_section(); });
+
+    ghost_action = new QAction("Show Hidden Part", this);
+    ghost_action->setCheckable(true);
+    ghost_action->setShortcut(shortcutGhost);
+    ghost_action->setIconText("Ghost");
+    ghost_action->setStatusTip("Show the cut away part as a ghost");
+    tools_menu->addAction(ghost_action);
+    this->addAction(ghost_action);
+    QObject::connect(ghost_action, &QAction::toggled, this, [this](bool d) { canvas->set_sectionGhost(d); });
+
+    QObject::connect(canvas, &Canvas::sectionChanged, this, &Window::update_section_actions);
+    update_section_actions();
+
     auto help_menu = menuBar()->addMenu("Help");
     help_menu->addAction(about_action);
     help_menu->addAction(help_action);
@@ -747,6 +795,13 @@ Window::Window(QWidget *parent) :
     this->addToolBarBreak();
     toolsToolBar = new QToolBar;
     toolsToolBar->addAction(measure_action);
+    toolsToolBar->addSeparator();
+    toolsToolBar->addAction(section_action);
+    for (QAction* a : plane_actions) {
+        toolsToolBar->addAction(a);
+    }
+    toolsToolBar->addAction(flip_action);
+    toolsToolBar->addAction(ghost_action);
     this->addToolBar(toolsToolBar);
     for (QWidget* w : toolsToolBar->findChildren<QToolButton*>()) {
         w->setFocusPolicy(Qt::NoFocus);
@@ -1080,6 +1135,22 @@ void Window::on_defaultView(QAction* view) {
 void Window::on_measure(bool d)
 {
     canvas->set_measureMode(d);
+}
+
+void Window::on_section(bool d)
+{
+    canvas->set_sectionMode(d);
+}
+
+void Window::update_section_actions()
+{
+    const bool on = section_action->isChecked();
+    for (int i = 0; i < 3; i++) {
+        plane_actions[i]->setEnabled(on);
+        plane_actions[i]->setChecked(canvas->getSection().has(i));
+    }
+    flip_action->setEnabled(on && canvas->getSection().activeAxis() >= 0);
+    ghost_action->setEnabled(on);
 }
 
 void Window::on_drawAxes(bool d)
@@ -1646,6 +1717,10 @@ void Window::on_help() {
                      "<li><b>P</b> : Preferences"
                      "<li><b>A</b> : Draw Axes and Rulers"
                      "<li><b>D</b> : Measure Distance"
+                     "<li><b>E</b> : Section View"
+                     "<li><b>X, Y, Z</b> : Add or remove a section plane"
+                     "<li><b>V</b> : Flip the hidden side of the active section plane"
+                     "<li><b>G</b> : Show the cut away part as a ghost"
                      "<li><b>I</b> : Draw Infos"
                      "<li><b>L</b> : Draw Logo"
                      "<li><b>K</b> : Draw Watermark"
