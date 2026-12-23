@@ -34,6 +34,9 @@ src/glmesh.cpp
 src/loader.cpp
 src/main.cpp
 src/mesh.cpp
+src/measure.cpp
+src/picking.cpp
+src/section.cpp
 src/window.cpp
 src/shaderlightprefs.cpp
 src/backdropsettingsdialog.cpp
@@ -52,6 +55,9 @@ src/canvas.h
 src/glmesh.h
 src/loader.h
 src/mesh.h
+src/measure.h
+src/picking.h
+src/section.h
 src/window.h
 src/shaderlightprefs.h
 src/backdropsettingsdialog.h

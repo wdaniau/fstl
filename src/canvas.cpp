@@ -1,3 +1,4 @@
+#include <QApplication>
 #include <QMouseEvent>
 
 #include <cmath>
@@ -7,6 +8,7 @@
 #include "axis.h"
 #include "glmesh.h"
 #include "mesh.h"
+#include "picking.h"
 #include "addshaderheader.h"
 
 const float Canvas::P_PERSPECTIVE = 0.25f;
@@ -147,6 +149,7 @@ Canvas::Canvas(QSurfaceFormat format, QWidget *parent)
 Canvas::~Canvas()
 {
     makeCurrent();
+    section.destroyGL();
     delete mesh;
     delete mesh_vertshader;
     delete backdrop;
@@ -222,6 +225,8 @@ void Canvas::load_mesh(Mesh* m, bool is_reload)
 {
     delete mesh;
     mesh = new GLMesh(m);
+    // Points may no longer be on the model, even after a reload
+    measure.clear();
     QVector3D lower(m->xmin(), m->ymin(), m->zmin());
     QVector3D upper(m->xmax(), m->ymax(), m->zmax());
     if (!is_reload)
@@ -246,9 +251,16 @@ void Canvas::load_mesh(Mesh* m, bool is_reload)
     deltaY = upper[1]-lower[1];
     deltaZ = upper[2]-lower[2];
     axis->setScale(lower, upper);
+    section.setBounds(lower, upper);
+    // Planes stay over a reload, to compare both versions
+    if (!is_reload)
+    {
+        section.removeAll();
+    }
+    emit sectionChanged();
     update();
 
-    delete m;
+    meshData.reset(m);
 }
 
 void Canvas::set_status(const QString &s)
@@ -325,6 +337,8 @@ void Canvas::initializeGL()
 
     axis = new Axis();
 
+    section.initGL(mesh_vertshader);
+
     // watermark initialisation
     // watermarkText = QString("Watermark");
     // watermarkUseText = true;
@@ -357,11 +371,30 @@ void Canvas::paintGL()
 
 
     if (mesh)  draw_mesh();
+    if (mesh && sectionMode) section.draw(*mesh, transform_matrix(), view_matrix());
     if (drawAxes) axis->draw(transform_matrix(), view_matrix(),
         orient_matrix(), aspect_matrix(), width() / float(height()));
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
+    if (measureMode)
+    {
+        measure.draw(painter, view_matrix() * transform_matrix(), size());
+    }
+    if (sectionMode)
+    {
+        static const char* names[] = {"X", "Y", "Z"};
+        const int i = section.activeAxis();
+        const QString text = i < 0 ? QString("Section view: add a plane with X, Y or Z")
+            : QString("Section %1 = %2 (hidden: %3%1)")
+                  .arg(names[i])
+                  .arg(section.position(i), 0, 'f', 2)
+                  .arg(section.hidesPositive(i) ? "+" : "-");
+        painter.save();
+        painter.setPen(Qt::white);
+        painter.drawText(QRect(0, 8, width(), height()), Qt::AlignHCenter | Qt::AlignTop, text);
+        painter.restore();
+    }
     float textHeight = painter.fontInfo().pointSize();
     if (drawInfos) painter.drawText(QRect(10, textHeight, width(), height()), meshInfo);
     painter.drawText(10, height() - textHeight, status);
@@ -462,6 +495,7 @@ void Canvas::draw_mesh()
     }
 
     selected_mesh_shader->bind();
+    section.setUniforms(*selected_mesh_shader);
 
     // Load the transform and view matrices into the shader
     glUniformMatrix4fv(
@@ -565,7 +599,23 @@ void Canvas::mousePressEvent(QMouseEvent* event)
         event->button() == Qt::RightButton)
     {
         mouse_pos = event->pos();
-        setCursor(Qt::ClosedHandCursor);
+        press_pos = event->pos();
+        // Only a lone left button can place a point
+        clickCandidate = measureMode && event->buttons() == Qt::LeftButton;
+        if (sectionMode && event->buttons() == Qt::LeftButton)
+        {
+            dragAxis = section.grab(view_matrix() * transform_matrix(), size(), event->pos());
+            if (dragAxis >= 0)
+            {
+                section.setActive(dragAxis);
+                emit sectionChanged();
+                update();
+            }
+        }
+        if (!clickCandidate)
+        {
+            setCursor(dragAxis >= 0 ? Qt::SizeAllCursor : Qt::ClosedHandCursor);
+        }
     }
 }
 
@@ -574,7 +624,88 @@ void Canvas::mouseReleaseEvent(QMouseEvent* event)
     if (event->button() == Qt::LeftButton ||
         event->button() == Qt::RightButton)
     {
+        if (clickCandidate && event->button() == Qt::LeftButton)
+        {
+            add_measurePoint(press_pos);
+        }
+        clickCandidate = false;
+        dragAxis = -1;
+        if (measureMode)
+        {
+            setCursor(Qt::CrossCursor);
+        }
+        else
+        {
+            unsetCursor();
+        }
+    }
+}
+
+void Canvas::set_measureMode(bool b)
+{
+    measureMode = b;
+    clickCandidate = false;
+    if (b)
+    {
+        setCursor(Qt::CrossCursor);
+    }
+    else
+    {
+        measure.clear();
         unsetCursor();
+    }
+    update();
+}
+
+void Canvas::set_sectionMode(bool b)
+{
+    sectionMode = b;
+    dragAxis = -1;
+    if (!b)
+    {
+        section.removeAll();
+    }
+    emit sectionChanged();
+    update();
+}
+
+void Canvas::set_sectionPlane(int axis, bool b)
+{
+    if (b)
+    {
+        const QMatrix4x4 inverted = (view_matrix() * transform_matrix()).inverted();
+        const QVector3D viewDir = inverted.map(QVector3D(0, 0, 1)) - inverted.map(QVector3D(0, 0, -1));
+        section.add(axis, viewDir);
+    }
+    else
+    {
+        section.remove(axis);
+    }
+    emit sectionChanged();
+    update();
+}
+
+void Canvas::flip_section()
+{
+    section.flip();
+    update();
+}
+
+void Canvas::set_sectionGhost(bool b)
+{
+    section.setGhost(b);
+    update();
+}
+
+void Canvas::add_measurePoint(const QPoint& pos)
+{
+    const float snapRadius = 10;
+    QVector3D p;
+    if (meshData && pickPoint(*meshData, view_matrix() * transform_matrix(), size(), pos, snapRadius, p,
+                              sectionMode ? &section : nullptr))
+    {
+        measure.addPoint(p);
+        update();
     }
 }
 
@@ -636,9 +767,24 @@ void Canvas::mouseMoveEvent(QMouseEvent* event)
 {
     auto p = event->pos();
     auto d = p - mouse_pos;
-    
 
-    if (event->buttons() & Qt::LeftButton)
+    if (clickCandidate)
+    {
+        // Keep the view still until it is clear that this is a drag
+        if ((p - press_pos).manhattanLength() < QApplication::startDragDistance())
+        {
+            return;
+        }
+        clickCandidate = false;
+        setCursor(dragAxis >= 0 ? Qt::SizeAllCursor : Qt::ClosedHandCursor);
+    }
+
+    if (event->buttons() & Qt::LeftButton && dragAxis >= 0)
+    {
+        section.drag(dragAxis, view_matrix() * transform_matrix(), size(), mouse_pos, p);
+        update();
+    }
+    else if (event->buttons() & Qt::LeftButton)
     {
         QPointF p1r = changeMouseCoordinates(mouse_pos);
         QPointF p2r = changeMouseCoordinates(p);

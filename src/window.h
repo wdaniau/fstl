@@ -63,6 +63,9 @@ private slots:
     void on_projection(QAction* proj);
     void on_drawMode(QAction* mode);
     void on_defaultView(QAction* view);
+    void on_measure(bool d);
+    void on_section(bool d);
+    void update_section_actions();
     void on_drawAxes(bool d);
     void on_drawInfos(bool d);
     void on_drawLogo(bool d);
@@ -107,6 +110,11 @@ private:
     QAction* const prefs_action;
     //QAction* const backdropSettings_action;
     QAction* const axes_action;
+    QAction* const measure_action;
+    QAction* const section_action;
+    QAction* plane_actions[3];
+    QAction* flip_action;
+    QAction* ghost_action;
     QAction* const infos_action;
     QAction* const logo_action;
     QAction* const watermark_action;
@@ -128,6 +136,7 @@ private:
     QMenu* draw_menu;
     QToolButton* shaderButton;
     QToolBar* windowToolBar;
+    QAction* sectionToolsEnd;    // toolbar position of the section buttons
     QMenu* projection_menu;
     QToolButton* projectionButton;
     QToolButton* defaultViewButton;
@@ -158,6 +167,11 @@ private:
     const static QKeySequence shortcutDrawModeSettings;
     const static QKeySequence shortcutBackdropSettings;
     const static QKeySequence shortcutDrawAxes;
+    const static QKeySequence shortcutMeasure;
+    const static QKeySequence shortcutSection;
+    const static QKeySequence shortcutPlane[3];
+    const static QKeySequence shortcutFlip;
+    const static QKeySequence shortcutGhost;
     const static QKeySequence shortcutHideMenuBar;
     const static QKeySequence shortcutFullscreen;
     const static QKeySequence shortcutHelp;

@@ -65,6 +65,10 @@ Afterwards :
   * You may also drag the file name from the statusbar to another application. (Be carefull though as dropping on the desktop will move the file there).
   * Use Left/Right Arrows to display Previous/Next stl file in directory.
 
+To measure, turn on `Tools/Measure Distance` (or press D) and left click two points on the model. The points snap to nearby corners. Turning the tool off removes all measurements.
+
+To look inside a model, turn on `Tools/Section View` (or press E) and add planes across the X, Y or Z axis. Drag a plane to slide it, dragging elsewhere still rotates. The last added or dragged plane is the active one: its position is shown at the top and V flips its hidden side. G shows the hidden part as a ghost. Cut faces are filled, which needs a watertight model. Turning the section view off removes the planes.
+
 
 Here's an interface panorama.
 
@@ -80,6 +84,11 @@ Here's an interface panorama.
   * P : Preferences
   * B : Background Settings
   * A : Draw Axes and Rulers
+  * D : Measure Distance
+  * E : Section View
+  * X, Y, Z : Add or remove a section plane
+  * V : Flip the hidden side of the active section plane
+  * G : Show the cut away part as a ghost
   * I : Draw Infos
   * L : Draw Logo
   * K : Draw Watermark

@@ -5,11 +5,15 @@
 #include <QOpenGLWidget>
 #include <QSurfaceFormat>
 #include <QOpenGLShaderProgram>
+#include <memory>
 #include "logo.h"
+#include "measure.h"
+#include "section.h"
 #include "watermark.h"
 
+#include "mesh.h"
+
 class GLMesh;
-class Mesh;
 class Backdrop;
 class Axis;
 
@@ -35,6 +39,14 @@ public:
     void set_drawMode(enum DrawMode mode);
     DrawMode get_drawMode();
     void setResetTransformOnLoad(bool d);
+    // Leaving measure mode removes all measurements
+    void set_measureMode(bool b);
+    // Leaving section mode removes all planes
+    void set_sectionMode(bool b);
+    void set_sectionPlane(int axis, bool b);
+    void flip_section();
+    void set_sectionGhost(bool b);
+    const Section& getSection() const { return section; }
 
     QColor getAmbientColor();
     void setAmbientColor(QColor c);
@@ -128,12 +140,14 @@ protected:
 
 signals:
     void drawModeChanged(DrawMode m);
+    void sectionChanged();
     void meshLightUseWireChanged(bool b);
     void drawLogoChanged(bool b);
     void drawWatermarkChanged(bool b);
 
 private:
     void draw_mesh();
+    void add_measurePoint(const QPoint& pos);
 
     QMatrix4x4 orient_matrix() const;
     QMatrix4x4 transform_matrix() const;
@@ -193,6 +207,16 @@ private:
     const static QString BACKDROP_PRESET_INDEX;
 
     GLMesh* mesh;
+    // CPU side copy of the model, used for picking
+    std::unique_ptr<Mesh> meshData;
+    Measure measure;
+    bool measureMode = false;
+    Section section;
+    bool sectionMode = false;
+    int dragAxis = -1;    // section plane being dragged
+    // To tell a click from a drag
+    QPoint press_pos;
+    bool clickCandidate = false;
     Backdrop* backdrop;
     Axis* axis;
 

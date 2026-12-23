@@ -57,10 +57,13 @@ void GLMesh::draw(GLuint vp, GLuint bp)
     glEnableVertexAttribArray(vp);
     vertices.release();
 
-    baryBuffer.bind();
-    glVertexAttribPointer(bp, 3, GL_FLOAT, false, 3*sizeof(float), NULL);
-    glEnableVertexAttribArray(bp);
-    baryBuffer.release();
+    // Not every shader has the barycentric attribute
+    if (static_cast<GLint>(bp) >= 0) {
+        baryBuffer.bind();
+        glVertexAttribPointer(bp, 3, GL_FLOAT, false, 3*sizeof(float), NULL);
+        glEnableVertexAttribArray(bp);
+        baryBuffer.release();
+    }
 
     glDrawArrays(GL_TRIANGLES, 0, vertexCount);
 

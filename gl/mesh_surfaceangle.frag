@@ -5,7 +5,15 @@ in vec3 ec_pos;
 
 out vec4 fragColor;
 
+uniform vec4 section_planes[3];
+in vec3 model_pos;
+
 void main() {
+    // Section view, all zero planes cut nothing
+    for (int i = 0; i < 3; ++i) {
+        if (dot(section_planes[i], vec4(model_pos, 1.0)) > 0.0) discard;
+    }
+
     vec3 ec_normal = normalize(cross(dFdx(ec_pos), dFdy(ec_pos)));
     ec_normal.z *= zoom;
     ec_normal = normalize(ec_normal);

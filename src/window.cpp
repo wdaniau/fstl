@@ -125,6 +125,11 @@ const QKeySequence Window::shortcutQuit = Qt::Key_Q;
 const QKeySequence Window::shortcutDrawModeSettings = Qt::Key_P;
 const QKeySequence Window::shortcutBackdropSettings = Qt::Key_B;
 const QKeySequence Window::shortcutDrawAxes = Qt::Key_A;
+const QKeySequence Window::shortcutMeasure = Qt::Key_D;
+const QKeySequence Window::shortcutSection = Qt::Key_E;
+const QKeySequence Window::shortcutPlane[3] = {Qt::Key_X, Qt::Key_Y, Qt::Key_Z};
+const QKeySequence Window::shortcutFlip = Qt::Key_V;
+const QKeySequence Window::shortcutGhost = Qt::Key_G;
 const QKeySequence Window::shortcutHideMenuBar = Qt::Key_M;
 const QKeySequence Window::shortcutFullscreen = Qt::Key_F;
 const QKeySequence Window::shortcutHelp = Qt::Key_H;
@@ -156,6 +161,8 @@ Window::Window(QWidget *parent) :
     prefs_action(new QAction("Preferences")),
     //backdropSettings_action(new QAction("Background Settings")),
     axes_action(new QAction("Draw Axes and Rulers", this)),
+    measure_action(new QAction("Measure Distance", this)),
+    section_action(new QAction("Section View", this)),
     infos_action(new QAction("Draw Infos", this)),
     logo_action(new QAction("Draw Logo (config in prefs)", this)),
     watermark_action(new QAction("Draw Watermark (config in prefs)", this)),
@@ -621,6 +628,61 @@ Window::Window(QWidget *parent) :
     // do the work
     connect(groupMsaaAction,SIGNAL(triggered(QAction*)),this,SLOT(onMsaaAction(QAction*)));
 
+    auto tools_menu = menuBar()->addMenu("Tools");
+    tools_menu->addAction(measure_action);
+    measure_action->setCheckable(true);
+    measure_action->setShortcut(shortcutMeasure);
+    measure_action->setIcon(QIcon(":/qt/icons/measure.png"));
+    measure_action->setToolTip("Measure Distance (D)");
+    measure_action->setStatusTip("Click two points to measure their distance. Leaving the tool removes all measurements");
+    this->addAction(measure_action);
+    QObject::connect(measure_action, &QAction::toggled, this, &Window::on_measure);
+
+    tools_menu->addSeparator();
+    tools_menu->addAction(section_action);
+    section_action->setCheckable(true);
+    section_action->setShortcut(shortcutSection);
+    section_action->setIcon(QIcon(":/qt/icons/section.png"));
+    section_action->setToolTip("Section View (E)");
+    section_action->setStatusTip("Cut the model with planes, drag a plane to move it");
+    this->addAction(section_action);
+    QObject::connect(section_action, &QAction::toggled, this, &Window::on_section);
+
+    const char* axisNames[] = {"X", "Y", "Z"};
+    for (int i = 0; i < 3; i++) {
+        QAction* a = new QAction(QString("%1 Plane").arg(axisNames[i]), this);
+        a->setCheckable(true);
+        a->setShortcut(shortcutPlane[i]);
+        a->setIcon(QIcon(QString(":/qt/icons/plane_%1.png").arg(QString(axisNames[i]).toLower())));
+        a->setToolTip(QString("%1 Section Plane (%1)").arg(axisNames[i]));
+        a->setStatusTip(QString("Add or remove the section plane across the %1 axis").arg(axisNames[i]));
+        tools_menu->addAction(a);
+        this->addAction(a);
+        // triggered and not toggled: setChecked must not call back
+        QObject::connect(a, &QAction::triggered, this, [this, i](bool d) { canvas->set_sectionPlane(i, d); });
+        plane_actions[i] = a;
+    }
+
+    flip_action = new QAction("Flip Hidden Side", this);
+    flip_action->setShortcut(shortcutFlip);
+    flip_action->setIcon(QIcon(":/qt/icons/flip.png"));
+    flip_action->setToolTip("Flip Hidden Side (V)");
+    flip_action->setStatusTip("Hide the other side of the active section plane");
+    tools_menu->addAction(flip_action);
+    this->addAction(flip_action);
+    QObject::connect(flip_action, &QAction::triggered, this, [this] { canvas->flip_section(); });
+
+    ghost_action = new QAction("Show Hidden Part", this);
+    ghost_action->setCheckable(true);
+    ghost_action->setShortcut(shortcutGhost);
+    ghost_action->setIcon(QIcon(":/qt/icons/ghost.png"));
+    ghost_action->setToolTip("Show Hidden Part (G)");
+    ghost_action->setStatusTip("Show the cut away part as a ghost");
+    tools_menu->addAction(ghost_action);
+    this->addAction(ghost_action);
+    QObject::connect(ghost_action, &QAction::toggled, this, [this](bool d) { canvas->set_sectionGhost(d); });
+
+
     auto help_menu = menuBar()->addMenu("Help");
     help_menu->addAction(about_action);
     help_menu->addAction(help_action);
@@ -724,6 +786,11 @@ Window::Window(QWidget *parent) :
     connect(speedMouseButton,SIGNAL(clicked(bool)),this,SLOT(onSpeedMouseButton()));
 
     windowToolBar->addSeparator();
+    // Fourth group: the tools
+    windowToolBar->addAction(measure_action);
+    windowToolBar->addAction(section_action);
+    // The section buttons are inserted here while in section view
+    sectionToolsEnd = windowToolBar->addSeparator();
     QWidget* spacer = new QWidget();
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     windowToolBar->addWidget(spacer);
@@ -731,6 +798,8 @@ Window::Window(QWidget *parent) :
 
 
     this->addToolBar(windowToolBar);
+    QObject::connect(canvas, &Canvas::sectionChanged, this, &Window::update_section_actions);
+    update_section_actions();
 
     // Add an icon to the filename for DnD
     QLabel* labelMsaa = new QLabel;
@@ -1055,6 +1124,38 @@ void Window::on_defaultView(QAction* view) {
     defaultViewButton->setStatusTip(QString("Default load view : %1").arg(view->toolTip()));
     canvas->setDefaultView(view->text());
     applyDefaultViewAction->setIcon(defaultViewButton->icon());
+}
+
+void Window::on_measure(bool d)
+{
+    canvas->set_measureMode(d);
+}
+
+void Window::on_section(bool d)
+{
+    canvas->set_sectionMode(d);
+}
+
+void Window::update_section_actions()
+{
+    const bool on = section_action->isChecked();
+    for (int i = 0; i < 3; i++) {
+        plane_actions[i]->setEnabled(on);
+        plane_actions[i]->setChecked(canvas->getSection().has(i));
+    }
+    flip_action->setEnabled(on && canvas->getSection().activeAxis() >= 0);
+    ghost_action->setEnabled(on);
+
+    // Removed and inserted: hiding the actions would hide the menu entries too
+    if (on != windowToolBar->actions().contains(flip_action)) {
+        for (QAction* a : {plane_actions[0], plane_actions[1], plane_actions[2], flip_action, ghost_action}) {
+            if (on) {
+                windowToolBar->insertAction(sectionToolsEnd, a);
+            } else {
+                windowToolBar->removeAction(a);
+            }
+        }
+    }
 }
 
 void Window::on_drawAxes(bool d)
@@ -1619,6 +1720,11 @@ void Window::on_help() {
                      "<li><b>R</b> : Reload the file"
                      "<li><b>P</b> : Preferences"
                      "<li><b>A</b> : Draw Axes and Rulers"
+                     "<li><b>D</b> : Measure Distance"
+                     "<li><b>E</b> : Section View"
+                     "<li><b>X, Y, Z</b> : Add or remove a section plane"
+                     "<li><b>V</b> : Flip the hidden side of the active section plane"
+                     "<li><b>G</b> : Show the cut away part as a ghost"
                      "<li><b>I</b> : Draw Infos"
                      "<li><b>L</b> : Draw Logo"
                      "<li><b>K</b> : Draw Watermark"
