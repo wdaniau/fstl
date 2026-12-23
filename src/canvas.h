@@ -5,11 +5,14 @@
 #include <QOpenGLWidget>
 #include <QSurfaceFormat>
 #include <QOpenGLShaderProgram>
+#include <memory>
 #include "logo.h"
+#include "measure.h"
 #include "watermark.h"
 
+#include "mesh.h"
+
 class GLMesh;
-class Mesh;
 class Backdrop;
 class Axis;
 
@@ -35,6 +38,8 @@ public:
     void set_drawMode(enum DrawMode mode);
     DrawMode get_drawMode();
     void setResetTransformOnLoad(bool d);
+    // Leaving measure mode removes all measurements
+    void set_measureMode(bool b);
 
     QColor getAmbientColor();
     void setAmbientColor(QColor c);
@@ -134,6 +139,7 @@ signals:
 
 private:
     void draw_mesh();
+    void add_measurePoint(const QPoint& pos);
 
     QMatrix4x4 orient_matrix() const;
     QMatrix4x4 transform_matrix() const;
@@ -193,6 +199,13 @@ private:
     const static QString BACKDROP_PRESET_INDEX;
 
     GLMesh* mesh;
+    // CPU side copy of the model, used for picking
+    std::unique_ptr<Mesh> meshData;
+    Measure measure;
+    bool measureMode = false;
+    // To tell a click from a drag
+    QPoint press_pos;
+    bool clickCandidate = false;
     Backdrop* backdrop;
     Axis* axis;
 

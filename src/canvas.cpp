@@ -1,3 +1,4 @@
+#include <QApplication>
 #include <QMouseEvent>
 
 #include <cmath>
@@ -7,6 +8,7 @@
 #include "axis.h"
 #include "glmesh.h"
 #include "mesh.h"
+#include "picking.h"
 #include "addshaderheader.h"
 
 const float Canvas::P_PERSPECTIVE = 0.25f;
@@ -222,6 +224,8 @@ void Canvas::load_mesh(Mesh* m, bool is_reload)
 {
     delete mesh;
     mesh = new GLMesh(m);
+    // Points may no longer be on the model, even after a reload
+    measure.clear();
     QVector3D lower(m->xmin(), m->ymin(), m->zmin());
     QVector3D upper(m->xmax(), m->ymax(), m->zmax());
     if (!is_reload)
@@ -248,7 +252,7 @@ void Canvas::load_mesh(Mesh* m, bool is_reload)
     axis->setScale(lower, upper);
     update();
 
-    delete m;
+    meshData.reset(m);
 }
 
 void Canvas::set_status(const QString &s)
@@ -362,6 +366,10 @@ void Canvas::paintGL()
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
+    if (measureMode)
+    {
+        measure.draw(painter, view_matrix() * transform_matrix(), size());
+    }
     float textHeight = painter.fontInfo().pointSize();
     if (drawInfos) painter.drawText(QRect(10, textHeight, width(), height()), meshInfo);
     painter.drawText(10, height() - textHeight, status);
@@ -565,7 +573,13 @@ void Canvas::mousePressEvent(QMouseEvent* event)
         event->button() == Qt::RightButton)
     {
         mouse_pos = event->pos();
-        setCursor(Qt::ClosedHandCursor);
+        press_pos = event->pos();
+        // Only a lone left button can place a point
+        clickCandidate = measureMode && event->buttons() == Qt::LeftButton;
+        if (!clickCandidate)
+        {
+            setCursor(Qt::ClosedHandCursor);
+        }
     }
 }
 
@@ -574,7 +588,46 @@ void Canvas::mouseReleaseEvent(QMouseEvent* event)
     if (event->button() == Qt::LeftButton ||
         event->button() == Qt::RightButton)
     {
+        if (clickCandidate && event->button() == Qt::LeftButton)
+        {
+            add_measurePoint(press_pos);
+        }
+        clickCandidate = false;
+        if (measureMode)
+        {
+            setCursor(Qt::CrossCursor);
+        }
+        else
+        {
+            unsetCursor();
+        }
+    }
+}
+
+void Canvas::set_measureMode(bool b)
+{
+    measureMode = b;
+    clickCandidate = false;
+    if (b)
+    {
+        setCursor(Qt::CrossCursor);
+    }
+    else
+    {
+        measure.clear();
         unsetCursor();
+    }
+    update();
+}
+
+void Canvas::add_measurePoint(const QPoint& pos)
+{
+    const float snapRadius = 10;
+    QVector3D p;
+    if (meshData && pickPoint(*meshData, view_matrix() * transform_matrix(), size(), pos, snapRadius, p))
+    {
+        measure.addPoint(p);
+        update();
     }
 }
 
@@ -636,7 +689,17 @@ void Canvas::mouseMoveEvent(QMouseEvent* event)
 {
     auto p = event->pos();
     auto d = p - mouse_pos;
-    
+
+    if (clickCandidate)
+    {
+        // Keep the view still until it is clear that this is a drag
+        if ((p - press_pos).manhattanLength() < QApplication::startDragDistance())
+        {
+            return;
+        }
+        clickCandidate = false;
+        setCursor(Qt::ClosedHandCursor);
+    }
 
     if (event->buttons() & Qt::LeftButton)
     {

@@ -125,6 +125,7 @@ const QKeySequence Window::shortcutQuit = Qt::Key_Q;
 const QKeySequence Window::shortcutDrawModeSettings = Qt::Key_P;
 const QKeySequence Window::shortcutBackdropSettings = Qt::Key_B;
 const QKeySequence Window::shortcutDrawAxes = Qt::Key_A;
+const QKeySequence Window::shortcutMeasure = Qt::Key_D;
 const QKeySequence Window::shortcutHideMenuBar = Qt::Key_M;
 const QKeySequence Window::shortcutFullscreen = Qt::Key_F;
 const QKeySequence Window::shortcutHelp = Qt::Key_H;
@@ -156,6 +157,7 @@ Window::Window(QWidget *parent) :
     prefs_action(new QAction("Preferences")),
     //backdropSettings_action(new QAction("Background Settings")),
     axes_action(new QAction("Draw Axes and Rulers", this)),
+    measure_action(new QAction("Measure Distance", this)),
     infos_action(new QAction("Draw Infos", this)),
     logo_action(new QAction("Draw Logo (config in prefs)", this)),
     watermark_action(new QAction("Draw Watermark (config in prefs)", this)),
@@ -621,6 +623,15 @@ Window::Window(QWidget *parent) :
     // do the work
     connect(groupMsaaAction,SIGNAL(triggered(QAction*)),this,SLOT(onMsaaAction(QAction*)));
 
+    auto tools_menu = menuBar()->addMenu("Tools");
+    tools_menu->addAction(measure_action);
+    measure_action->setCheckable(true);
+    measure_action->setShortcut(shortcutMeasure);
+    measure_action->setIconText("Measure");
+    measure_action->setStatusTip("Click two points to measure their distance. Leaving the tool removes all measurements");
+    this->addAction(measure_action);
+    QObject::connect(measure_action, &QAction::toggled, this, &Window::on_measure);
+
     auto help_menu = menuBar()->addMenu("Help");
     help_menu->addAction(about_action);
     help_menu->addAction(help_action);
@@ -731,6 +742,15 @@ Window::Window(QWidget *parent) :
 
 
     this->addToolBar(windowToolBar);
+
+    // A second row, the first one is already full at the default window size
+    this->addToolBarBreak();
+    toolsToolBar = new QToolBar;
+    toolsToolBar->addAction(measure_action);
+    this->addToolBar(toolsToolBar);
+    for (QWidget* w : toolsToolBar->findChildren<QToolButton*>()) {
+        w->setFocusPolicy(Qt::NoFocus);
+    }
 
     // Add an icon to the filename for DnD
     QLabel* labelMsaa = new QLabel;
@@ -1057,6 +1077,11 @@ void Window::on_defaultView(QAction* view) {
     applyDefaultViewAction->setIcon(defaultViewButton->icon());
 }
 
+void Window::on_measure(bool d)
+{
+    canvas->set_measureMode(d);
+}
+
 void Window::on_drawAxes(bool d)
 {
     canvas->draw_axes(d);
@@ -1235,6 +1260,7 @@ void Window::on_hide_menuBar()
 {
     menuBar()->setVisible(!hide_menuBar_action->isChecked());
     windowToolBar->setVisible(!hide_menuBar_action->isChecked());
+    toolsToolBar->setVisible(!hide_menuBar_action->isChecked());
     statusBar->setVisible(!hide_menuBar_action->isChecked());
     QSettings settings;
     settings.setValue(HIDE_MENU_BAR,hide_menuBar_action->isChecked());
@@ -1619,6 +1645,7 @@ void Window::on_help() {
                      "<li><b>R</b> : Reload the file"
                      "<li><b>P</b> : Preferences"
                      "<li><b>A</b> : Draw Axes and Rulers"
+                     "<li><b>D</b> : Measure Distance"
                      "<li><b>I</b> : Draw Infos"
                      "<li><b>L</b> : Draw Logo"
                      "<li><b>K</b> : Draw Watermark"

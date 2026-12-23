@@ -65,6 +65,8 @@ Afterwards :
   * You may also drag the file name from the statusbar to another application. (Be carefull though as dropping on the desktop will move the file there).
   * Use Left/Right Arrows to display Previous/Next stl file in directory.
 
+To measure, turn on `Tools/Measure Distance` (or press D) and left click two points on the model. The points snap to nearby corners. Turning the tool off removes all measurements.
+
 
 Here's an interface panorama.
 
@@ -80,6 +82,7 @@ Here's an interface panorama.
   * P : Preferences
   * B : Background Settings
   * A : Draw Axes and Rulers
+  * D : Measure Distance
   * I : Draw Infos
   * L : Draw Logo
   * K : Draw Watermark
