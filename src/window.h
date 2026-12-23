@@ -136,7 +136,7 @@ private:
     QMenu* draw_menu;
     QToolButton* shaderButton;
     QToolBar* windowToolBar;
-    QToolBar* toolsToolBar;
+    QAction* sectionToolsEnd;    // toolbar position of the section buttons
     QMenu* projection_menu;
     QToolButton* projectionButton;
     QToolButton* defaultViewButton;

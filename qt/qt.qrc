@@ -8,6 +8,13 @@
         <file>icons/sphere_shader4.png</file>
         <file>icons/document-open.png</file>
         <file>icons/exit.png</file>
+        <file>icons/measure.png</file>
+        <file>icons/section.png</file>
+        <file>icons/plane_x.png</file>
+        <file>icons/plane_y.png</file>
+        <file>icons/plane_z.png</file>
+        <file>icons/flip.png</file>
+        <file>icons/ghost.png</file>
         <file>icons/screenshot.png</file>
         <file>icons/view-fullscreen.png</file>
         <file>icons/view-refresh.png</file>
